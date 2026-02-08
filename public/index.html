@@ -1,0 +1,1022 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title> NASA Asteroid Tracker</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #00000000 0%, #00000000 100%);
+            color: #fff;
+            min-height: 100vh;
+            padding: 20px;
+            position: relative;
+            overflow-x: hidden;
+        }
+
+        /* Video Background */
+        .video-background {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            z-index: -10;
+            object-fit: cover;
+            pointer-events: none;
+        }
+
+        .video-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            background: transparent;
+            z-index: -9;
+            pointer-events: none;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            position: relative;
+            z-index: 1;
+        }
+
+        /* Ensure page is scrollable */
+        html, body {
+            overflow-y: auto;
+            scroll-behavior: smooth;
+        }
+
+        /* Video fallback state */
+        .video-background.hidden {
+            display: none !important;
+        }
+
+        .video-overlay.fallback {
+            background: transparent;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 40px;
+            padding: 20px;
+            background: rgba(255, 255, 255, 0.15);
+            border-radius: 15px;
+            backdrop-filter: blur(15px);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+
+        .header h1 {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.3);
+        }
+
+        .header p {
+            font-size: 1.1em;
+            opacity: 0.9;
+        }
+
+        .controls {
+            background: rgba(255, 255, 255, 0.15);
+            padding: 20px;
+            border-radius: 15px;
+            margin-bottom: 30px;
+            display: flex;
+            gap: 15px;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: center;
+            backdrop-filter: blur(15px);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+
+        .controls input, .controls button, .controls select {
+            padding: 10px 15px;
+            border: none;
+            border-radius: 8px;
+            font-size: 14px;
+        }
+
+        .controls input, .controls select {
+            background: rgba(255, 255, 255, 0.9);
+            color: #333;
+        }
+
+        .controls button {
+            background: #ff6b6b;
+            color: white;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .controls button:hover:not(:disabled) {
+            background: #ff5252;
+            transform: translateY(-2px);
+        }
+
+        .controls button:disabled {
+            background: #666;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .refresh-btn {
+            background: #4ecdc4 !important;
+        }
+
+        .refresh-btn:hover:not(:disabled) {
+            background: #45b7b8 !important;
+        }
+
+        .settings-btn {
+            background: #9b59b6 !important;
+        }
+
+        .settings-btn:hover:not(:disabled) {
+            background: #8e44ad !important;
+        }
+
+        .cooldown-info {
+            background: rgba(255, 193, 7, 0.2);
+            border: 1px solid #ffc107;
+            padding: 10px 15px;
+            border-radius: 8px;
+            margin: 10px 0;
+            text-align: center;
+            font-size: 14px;
+            backdrop-filter: blur(10px);
+            box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2);
+        }
+
+        .source-badge {
+            display: inline-block;
+            padding: 5px 10px;
+            border-radius: 15px;
+            font-size: 12px;
+            font-weight: bold;
+            margin-left: 10px;
+        }
+
+        .source-badge.database {
+            background: #4ecdc4;
+            color: white;
+        }
+
+        .source-badge.nasa-api {
+            background: #e74c3c;
+            color: white;
+        }
+
+        .loading {
+            text-align: center;
+            font-size: 1.2em;
+            padding: 40px;
+            color: #ffd700;
+        }
+
+        .error {
+            background: rgba(255, 82, 82, 0.2);
+            border: 1px solid #ff5252;
+            padding: 20px;
+            border-radius: 10px;
+            margin: 20px 0;
+            text-align: center;
+            backdrop-filter: blur(10px);
+            box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2);
+        }
+
+        .stats {
+            display: flex;
+            gap: 20px;
+            margin-bottom: 30px;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+
+        .stat-card {
+            background: rgba(255, 255, 255, 0.15);
+            padding: 20px;
+            border-radius: 15px;
+            text-align: center;
+            min-width: 150px;
+            backdrop-filter: blur(15px);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+
+        .stat-number {
+            font-size: 2em;
+            font-weight: bold;
+            color: #ffd700;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.5);
+        }
+
+        .asteroid-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(350px, 1fr));
+            gap: 20px;
+            margin-top: 20px;
+        }
+
+        .asteroid-card {
+            background: rgba(255, 255, 255, 0.15);
+            border-radius: 15px;
+            padding: 20px;
+            backdrop-filter: blur(15px);
+            transition: all 0.3s ease;
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.2);
+        }
+
+        .asteroid-card:hover {
+            transform: translateY(-5px);
+            background: rgba(255, 255, 255, 0.25);
+            box-shadow: 0 12px 40px rgba(0, 0, 0, 0.4);
+        }
+
+        .asteroid-card.hazardous {
+            border-left: 5px solid #ff6b6b;
+        }
+
+        .asteroid-card.safe {
+            border-left: 5px solid #4ecdc4;
+        }
+
+        .asteroid-name {
+            font-size: 1.2em;
+            font-weight: bold;
+            margin-bottom: 15px;
+            color: #ffd700;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.7);
+        }
+
+        .asteroid-info {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            font-size: 0.9em;
+        }
+
+        .info-item {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .info-label {
+            color: #b8c5d1;
+            font-size: 0.8em;
+            margin-bottom: 2px;
+        }
+
+        .info-value {
+            font-weight: bold;
+        }
+
+        .hazard-badge {
+            display: inline-block;
+            padding: 5px 10px;
+            border-radius: 20px;
+            font-size: 0.8em;
+            font-weight: bold;
+            margin-top: 10px;
+        }
+
+        .hazard-badge.hazardous {
+            background: #ff6b6b;
+            color: white;
+        }
+
+        .hazard-badge.safe {
+            background: #4ecdc4;
+            color: white;
+        }
+
+        /* Settings Modal */
+        .modal {
+            display: none;
+            position: fixed;
+            z-index: 1000;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.7);
+        }
+
+        .modal-content {
+            background: linear-gradient(135deg, rgba(30, 60, 114, 0.95) 0%, rgba(42, 82, 152, 0.95) 100%);
+            margin: 5% auto;
+            padding: 30px;
+            border-radius: 15px;
+            width: 90%;
+            max-width: 600px;
+            max-height: 80vh;
+            overflow-y: auto;
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            backdrop-filter: blur(20px);
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+        }
+
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            padding-bottom: 15px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.2);
+        }
+
+        .close {
+            color: #aaa;
+            float: right;
+            font-size: 28px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+
+        .close:hover {
+            color: #fff;
+        }
+
+        .setting-group {
+            margin-bottom: 20px;
+            padding: 15px;
+            background: rgba(255, 255, 255, 0.15);
+            border-radius: 10px;
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+
+        .setting-label {
+            display: block;
+            margin-bottom: 5px;
+            color: #ffd700;
+            font-weight: bold;
+        }
+
+        .setting-description {
+            font-size: 12px;
+            color: #b8c5d1;
+            margin-bottom: 10px;
+        }
+
+        .setting-input {
+            width: 100%;
+            padding: 8px 12px;
+            border: none;
+            border-radius: 5px;
+            background: rgba(255, 255, 255, 0.9);
+            color: #333;
+        }
+
+        /* Pagination */
+        .pagination {
+            display: flex;
+            justify-content: center;
+            gap: 10px;
+            margin-top: 30px;
+            flex-wrap: wrap;
+        }
+
+        .pagination button {
+            padding: 8px 15px;
+            border: none;
+            border-radius: 5px;
+            background: rgba(255, 255, 255, 0.1);
+            color: white;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .pagination button:hover:not(:disabled) {
+            background: rgba(255, 255, 255, 0.2);
+        }
+
+        .pagination button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .pagination button.active {
+            background: #ffd700;
+            color: #333;
+        }
+
+        @media (max-width: 768px) {
+            .controls {
+                flex-direction: column;
+            }
+            
+            .stats {
+                flex-direction: column;
+            }
+            
+            .asteroid-info {
+                grid-template-columns: 1fr;
+            }
+
+            .modal-content {
+                margin: 10% auto;
+                width: 95%;
+                padding: 20px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Video Background -->
+    <video autoplay muted loop playsinline preload="auto" class="video-background" id="bgVideo">
+        <source src="video/videoplayback.1770508607117.publer.com.mp4" type="video/mp4">
+        <!-- Fallback for unsupported video -->
+    </video>
+    <div class="video-overlay" id="videoOverlay"></div>
+
+    <div class="container">
+        <div class="header">
+            <h1>🌌 NASA Asteroid Tracker</h1>
+            <p>Near Earth Objects (NEO) Monitoring System</p>
+            <div id="dataSource" class="source-badge database">📚 Database</div>
+        </div>
+
+        <div class="controls">
+            <label for="startDate">Start Date:</label>
+            <input type="date" id="startDate" value="2015-09-07">
+            
+            <label for="endDate">End Date:</label>
+            <input type="date" id="endDate" value="2015-09-08">
+
+            <label for="pageSize">Records per page:</label>
+            <select id="pageSize">
+                <option value="25">25</option>
+                <option value="50" selected>50</option>
+                <option value="100">100</option>
+            </select>
+            
+            <button onclick="fetchAsteroids()">🔍 Search Database</button>
+            <button id="refreshBtn" class="refresh-btn" onclick="refreshFromAPI()">🔄 Refresh from NASA</button>
+            <button class="settings-btn" onclick="openSettings()">⚙️ Settings</button>
+        </div>
+
+        <div id="cooldownInfo" class="cooldown-info" style="display: none;"></div>
+
+        <div id="loading" class="loading" style="display: none;">
+            🛰️ Processing request...
+        </div>
+
+        <div id="error" class="error" style="display: none;"></div>
+
+        <div id="stats" class="stats" style="display: none;"></div>
+
+        <div id="asteroids" class="asteroid-grid"></div>
+
+        <div id="pagination" class="pagination"></div>
+
+        <!-- Settings Modal -->
+        <div id="settingsModal" class="modal">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h2>⚙️ Settings</h2>
+                    <span class="close" onclick="closeSettings()">&times;</span>
+                </div>
+                <div id="settingsContent"></div>
+                <div style="text-align: center; margin-top: 20px;">
+                    <button onclick="saveSettings()" style="background: #4ecdc4; padding: 10px 20px;">💾 Save Settings</button>
+                    <button onclick="closeSettings()" style="background: #666; padding: 10px 20px; margin-left: 10px;">❌ Cancel</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Global state
+        let currentPage = 1;
+        let currentData = null;
+        let settings = {};
+        let apiStatus = {};
+
+        // Initialize app when page loads
+        document.addEventListener('DOMContentLoaded', () => {
+            loadSettings();
+            checkApiStatus();
+            fetchAsteroids();
+            
+            // Auto-refresh status every 30 seconds
+            setInterval(checkApiStatus, 30000);
+        });
+
+        // Function to format numbers
+        function formatNumber(num) {
+            if (num === 'N/A' || num === null || num === undefined) return 'N/A';
+            const number = parseFloat(num);
+            if (isNaN(number)) return 'N/A';
+            return number.toLocaleString(undefined, { maximumFractionDigits: 3 });
+        }
+
+        // Function to format diameter range
+        function formatDiameter(diameter) {
+            if (!diameter || diameter.min === 'N/A' || diameter.max === 'N/A') return 'N/A';
+            return `${formatNumber(diameter.min)} - ${formatNumber(diameter.max)} km`;
+        }
+
+        // Function to format date
+        function formatDate(dateStr) {
+            if (!dateStr) return 'N/A';
+            try {
+                return new Date(dateStr).toLocaleString();
+            } catch (e) {
+                return dateStr;
+            }
+        }
+
+        // Function to create asteroid card
+        function createAsteroidCard(asteroid) {
+            const hazardClass = asteroid.isHazardous ? 'hazardous' : 'safe';
+            const hazardText = asteroid.isHazardous ? 'POTENTIALLY HAZARDOUS' : 'SAFE';
+            
+            return `
+                <div class="asteroid-card ${hazardClass}">
+                    <div class="asteroid-name">${asteroid.name}</div>
+                    <div class="asteroid-info">
+                        <div class="info-item">
+                            <span class="info-label">Estimated Diameter (km)</span>
+                            <span class="info-value">${formatDiameter(asteroid.estimatedDiameter)}</span>
+                        </div>
+                        <div class="info-item">
+                            <span class="info-label">Velocity (km/s)</span>
+                            <span class="info-value">${formatNumber(asteroid.velocity)}</span>
+                        </div>
+                        <div class="info-item">
+                            <span class="info-label">Miss Distance (km)</span>
+                            <span class="info-value">${formatNumber(asteroid.missDistance)}</span>
+                        </div>
+                        <div class="info-item">
+                            <span class="info-label">Close Approach</span>
+                            <span class="info-value">${asteroid.closeApproachDate}</span>
+                        </div>
+                        <div class="info-item">
+                            <span class="info-label">Last Updated</span>
+                            <span class="info-value">${formatDate(asteroid.lastUpdated)}</span>
+                        </div>
+                        <div class="info-item">
+                            <span class="info-label">NASA JPL</span>
+                            <span class="info-value">
+                                ${asteroid.nasaJplUrl ? `<a href="${asteroid.nasaJplUrl}" target="_blank" style="color: #ffd700;">View Details</a>` : 'N/A'}
+                            </span>
+                        </div>
+                    </div>
+                    <div class="hazard-badge ${hazardClass}">${hazardText}</div>
+                </div>
+            `;
+        }
+
+        // Function to create stats display
+        function createStats(asteroids, pagination = null, source = 'database') {
+            const total = asteroids.length;
+            const hazardous = asteroids.filter(a => a.isHazardous).length;
+            const safe = total - hazardous;
+
+            let paginationInfo = '';
+            if (pagination) {
+                paginationInfo = `
+                    <div class="stat-card">
+                        <div class="stat-number">${pagination.total}</div>
+                        <div>Total in Database</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-number">${pagination.page}</div>
+                        <div>Current Page</div>
+                    </div>
+                `;
+            }
+
+            return `
+                <div class="stat-card">
+                    <div class="stat-number">${total}</div>
+                    <div>Showing</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-number" style="color: #ff6b6b">${hazardous}</div>
+                    <div>Potentially Hazardous</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-number" style="color: #4ecdc4">${safe}</div>
+                    <div>Safe</div>
+                </div>
+                ${paginationInfo}
+            `;
+        }
+
+        // Function to create pagination controls
+        function createPagination(pagination) {
+            if (!pagination || pagination.pages <= 1) return '';
+
+            let paginationHTML = '';
+            
+            // Previous button
+            paginationHTML += `<button onclick="changePage(${pagination.page - 1})" ${pagination.page <= 1 ? 'disabled' : ''}>← Previous</button>`;
+            
+            // Page numbers
+            const startPage = Math.max(1, pagination.page - 2);
+            const endPage = Math.min(pagination.pages, pagination.page + 2);
+            
+            if (startPage > 1) {
+                paginationHTML += `<button onclick="changePage(1)">1</button>`;
+                if (startPage > 2) paginationHTML += `<span>...</span>`;
+            }
+            
+            for (let i = startPage; i <= endPage; i++) {
+                paginationHTML += `<button onclick="changePage(${i})" ${i === pagination.page ? 'class="active"' : ''}>${i}</button>`;
+            }
+            
+            if (endPage < pagination.pages) {
+                if (endPage < pagination.pages - 1) paginationHTML += `<span>...</span>`;
+                paginationHTML += `<button onclick="changePage(${pagination.pages})">${pagination.pages}</button>`;
+            }
+            
+            // Next button
+            paginationHTML += `<button onclick="changePage(${pagination.page + 1})" ${pagination.page >= pagination.pages ? 'disabled' : ''}>Next →</button>`;
+            
+            return paginationHTML;
+        }
+
+        // Function to update cooldown info
+        function updateCooldownInfo(apiCallInfo) {
+            const cooldownDiv = document.getElementById('cooldownInfo');
+            const refreshBtn = document.getElementById('refreshBtn');
+            
+            if (!apiCallInfo.canCallNow) {
+                const timeLeft = Math.ceil((new Date(apiCallInfo.nextAllowed) - new Date()) / 1000 / 60);
+                cooldownDiv.innerHTML = `
+                    ⏳ API cooldown active: ${timeLeft} minutes remaining until next refresh allowed
+                    <br>Last API call: ${formatDate(apiCallInfo.lastCall)}
+                `;
+                cooldownDiv.style.display = 'block';
+                refreshBtn.disabled = true;
+                refreshBtn.textContent = `🔄 Cooldown (${timeLeft}m)`;
+            } else {
+                cooldownDiv.style.display = 'none';
+                refreshBtn.disabled = false;
+                refreshBtn.textContent = '🔄 Refresh from NASA';
+            }
+        }
+
+        // Function to check API status
+        async function checkApiStatus() {
+            try {
+                const response = await fetch('/api/status');
+                const data = await response.json();
+                
+                if (data.success) {
+                    apiStatus = data;
+                    updateCooldownInfo(data.apiCallInfo);
+                    
+                    // Update database stats in header if available
+                    const dataSource = document.getElementById('dataSource');
+                    if (data.database) {
+                        dataSource.textContent = `📚 Database (${data.database.totalAsteroids} records)`;
+                    }
+                }
+            } catch (error) {
+                console.warn('Could not fetch API status:', error);
+            }
+        }
+
+        // Function to fetch asteroids from database
+        async function fetchAsteroids(page = 1) {
+            const startDate = document.getElementById('startDate').value;
+            const endDate = document.getElementById('endDate').value;
+            const pageSize = document.getElementById('pageSize').value;
+            const loading = document.getElementById('loading');
+            const error = document.getElementById('error');
+            const stats = document.getElementById('stats');
+            const asteroids = document.getElementById('asteroids');
+            const pagination = document.getElementById('pagination');
+            const dataSource = document.getElementById('dataSource');
+
+            currentPage = page;
+
+            // Show loading
+            loading.style.display = 'block';
+            error.style.display = 'none';
+            stats.style.display = 'none';
+            asteroids.innerHTML = '';
+            pagination.innerHTML = '';
+
+            try {
+                const response = await fetch(`/api/asteroids?start_date=${startDate}&end_date=${endDate}&page=${page}&limit=${pageSize}`);
+                const data = await response.json();
+
+                loading.style.display = 'none';
+
+                if (data.success) {
+                    currentData = data;
+                    
+                    // Update data source indicator
+                    dataSource.className = `source-badge ${data.source}`;
+                    dataSource.textContent = data.source === 'database' ? '📚 Database' : '🛰️ NASA API';
+
+                    // Display stats
+                    stats.innerHTML = createStats(data.data, data.pagination, data.source);
+                    stats.style.display = 'flex';
+
+                    // Display asteroids
+                    if (data.data.length > 0) {
+                        asteroids.innerHTML = data.data
+                            .map(asteroid => createAsteroidCard(asteroid))
+                            .join('');
+                    } else {
+                        asteroids.innerHTML = '<div class="error">No asteroids found for the selected criteria.</div>';
+                    }
+
+                    // Display pagination
+                    pagination.innerHTML = createPagination(data.pagination);
+
+                    // Update cooldown info
+                    if (data.apiCallInfo) {
+                        updateCooldownInfo(data.apiCallInfo);
+                    }
+                } else {
+                    throw new Error(data.message || 'Failed to fetch data');
+                }
+            } catch (err) {
+                loading.style.display = 'none';
+                error.style.display = 'block';
+                error.textContent = `Error: ${err.message}`;
+            }
+        }
+
+        // Function to refresh data from NASA API
+        async function refreshFromAPI() {
+            const startDate = document.getElementById('startDate').value;
+            const endDate = document.getElementById('endDate').value;
+            const loading = document.getElementById('loading');
+            const error = document.getElementById('error');
+            const dataSource = document.getElementById('dataSource');
+            const refreshBtn = document.getElementById('refreshBtn');
+
+            // Check if refresh is allowed
+            if (!apiStatus.apiCallInfo?.canCallNow) {
+                error.style.display = 'block';
+                error.textContent = 'API cooldown is active. Please wait before refreshing again.';
+                return;
+            }
+
+            // Show loading
+            loading.style.display = 'block';
+            loading.textContent = '🛰️ Fetching fresh data from NASA API...';
+            error.style.display = 'none';
+            refreshBtn.disabled = true;
+
+            try {
+                const response = await fetch('/api/asteroids/refresh', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        start_date: startDate,
+                        end_date: endDate
+                    })
+                });
+
+                const data = await response.json();
+                loading.style.display = 'none';
+
+                if (data.success) {
+                    // Show success message
+                    const successDiv = document.createElement('div');
+                    successDiv.className = 'cooldown-info';
+                    successDiv.style.background = 'rgba(76, 175, 80, 0.1)';
+                    successDiv.style.borderColor = '#4caf50';
+                    successDiv.innerHTML = `✅ Successfully refreshed ${data.total} asteroid records from NASA API`;
+                    document.querySelector('.container').insertBefore(successDiv, document.getElementById('stats'));
+                    
+                    setTimeout(() => successDiv.remove(), 5000);
+
+                    // Update data source
+                    dataSource.className = 'source-badge nasa-api';
+                    dataSource.textContent = '🛰️ NASA API';
+
+                    // Reload data from database
+                    await fetchAsteroids(1);
+                    
+                    // Check status to update cooldown
+                    await checkApiStatus();
+                } else {
+                    throw new Error(data.message || 'Failed to refresh from NASA API');
+                }
+            } catch (err) {
+                loading.style.display = 'none';
+                refreshBtn.disabled = false;
+                
+                if (err.message.includes('cooldown')) {
+                    error.style.display = 'block';
+                    error.textContent = `${err.message}`;
+                } else {
+                    error.style.display = 'block';
+                    error.textContent = `Error refreshing data: ${err.message}`;
+                }
+            }
+        }
+
+        // Function to change page
+        function changePage(page) {
+            if (page < 1) return;
+            fetchAsteroids(page);
+        }
+
+        // Function to load settings
+        async function loadSettings() {
+            try {
+                const response = await fetch('/api/settings');
+                const data = await response.json();
+                if (data.success) {
+                    settings = data.settings;
+                    
+                    // Update UI with loaded settings
+                    if (settings.default_date_range?.value) {
+                        document.getElementById('startDate').value = settings.default_date_range.value.startDate;
+                        document.getElementById('endDate').value = settings.default_date_range.value.endDate;
+                    }
+                    if (settings.max_records_per_page?.value) {
+                        document.getElementById('pageSize').value = settings.max_records_per_page.value;
+                    }
+                }
+            } catch (error) {
+                console.warn('Could not load settings:', error);
+            }
+        }
+
+        // Function to open settings modal
+        function openSettings() {
+            createSettingsForm();
+            document.getElementById('settingsModal').style.display = 'block';
+        }
+
+        // Function to close settings modal
+        function closeSettings() {
+            document.getElementById('settingsModal').style.display = 'none';
+        }
+
+        // Function to create settings form
+        function createSettingsForm() {
+            const settingsContent = document.getElementById('settingsContent');
+            
+            const settingFields = [
+                {
+                    key: 'api_cooldown_minutes',
+                    label: 'API Cooldown (Minutes)',
+                    type: 'number',
+                    min: 1,
+                    max: 60
+                },
+                {
+                    key: 'max_records_per_page',
+                    label: 'Records Per Page',
+                    type: 'number',
+                    min: 10,
+                    max: 200
+                },
+                {
+                    key: 'auto_refresh_enabled',
+                    label: 'Auto Refresh Enabled',
+                    type: 'checkbox'
+                }
+            ];
+
+            let formHTML = '';
+            settingFields.forEach(field => {
+                const currentValue = settings[field.key]?.value || '';
+                const description = settings[field.key]?.description || '';
+                
+                if (field.type === 'checkbox') {
+                    formHTML += `
+                        <div class="setting-group">
+                            <label class="setting-label">
+                                <input type="checkbox" id="setting_${field.key}" ${currentValue ? 'checked' : ''}>
+                                ${field.label}
+                            </label>
+                            <div class="setting-description">${description}</div>
+                        </div>
+                    `;
+                } else {
+                    formHTML += `
+                        <div class="setting-group">
+                            <label class="setting-label" for="setting_${field.key}">${field.label}</label>
+                            <div class="setting-description">${description}</div>
+                            <input 
+                                type="${field.type}" 
+                                id="setting_${field.key}" 
+                                class="setting-input"
+                                value="${currentValue}"
+                                ${field.min ? `min="${field.min}"` : ''}
+                                ${field.max ? `max="${field.max}"` : ''}
+                            >
+                        </div>
+                    `;
+                }
+            });
+
+            settingsContent.innerHTML = formHTML;
+        }
+
+        // Function to save settings
+        async function saveSettings() {
+            const settingFields = ['api_cooldown_minutes', 'max_records_per_page', 'auto_refresh_enabled'];
+            
+            try {
+                for (const key of settingFields) {
+                    const element = document.getElementById(`setting_${key}`);
+                    if (element) {
+                        let value = element.type === 'checkbox' ? element.checked : element.value;
+                        if (element.type === 'number') value = parseInt(value);
+                        
+                        const response = await fetch(`/api/settings/${key}`, {
+                            method: 'PUT',
+                            headers: {
+                                'Content-Type': 'application/json'
+                            },
+                            body: JSON.stringify({ 
+                                value,
+                                description: settings[key]?.description || ''
+                            })
+                        });
+                        
+                        if (!response.ok) {
+                            throw new Error(`Failed to save ${key}`);
+                        }
+                    }
+                }
+
+                // Reload settings and close modal
+                await loadSettings();
+                closeSettings();
+                
+                // Show success message
+                const successDiv = document.createElement('div');
+                successDiv.className = 'cooldown-info';
+                successDiv.style.background = 'rgba(76, 175, 80, 0.1)';
+                successDiv.style.borderColor = '#4caf50';
+                successDiv.innerHTML = '✅ Settings saved successfully!';
+                document.querySelector('.container').insertBefore(successDiv, document.getElementById('stats'));
+                
+                setTimeout(() => successDiv.remove(), 3000);
+                
+            } catch (error) {
+                alert(`Error saving settings: ${error.message}`);
+            }
+        }
+
+        // Add keyboard support
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' && (e.target.id === 'startDate' || e.target.id === 'endDate')) {
+                fetchAsteroids();
+            }
+            if (e.key === 'Escape') {
+                closeSettings();
+            }
+        });
+
+        // Close modal when clicking outside
+        window.addEventListener('click', (e) => {
+            const modal = document.getElementById('settingsModal');
+            if (e.target === modal) {
+                closeSettings();
+            }
+        });
+
+        // Handle page size changes
+        document.getElementById('pageSize').addEventListener('change', () => {
+            fetchAsteroids(1);
+        });
+
+        // Ensure video loads properly
+        document.getElementById('bgVideo').addEventListener('loadstart', () => {
+            console.log('🎬 Loading background video...');
+        });
+
+        document.getElementById('bgVideo').addEventListener('canplay', () => {
+            console.log('✅ Background video ready to play');
+        });
+
+        document.getElementById('bgVideo').addEventListener('error', (e) => {
+            console.warn('❌ Video load error:', e);
+            // Fallback: hide video and show gradient background
+            document.getElementById('bgVideo').style.display = 'none';
+        });
+    </script>
+</body>
+</html>
